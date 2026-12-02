@@ -34,7 +34,8 @@ class Config:
     max_horizon: int = 24
     interval_level: float = 0.8
     interval_origins: int = 12
-    candidates: tuple[str, ...] = ("seasonal_naive", "gbm_lags", "ets_simple", "ets_holt", "ets_hw_add")
+    candidates: tuple[str, ...] = ("seasonal_naive", "gbm_lags", "ets_simple", "ets_holt", "ets_holt_damped",
+                                   "ets_hw_add", "ets_hw_mul")
     selection_metric: str = "mape"
 
 

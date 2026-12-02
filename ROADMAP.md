@@ -16,8 +16,11 @@
 - [x] Automatic per-series selection by rolling-backtest MAPE/sMAPE/RMSE, leaderboard in registry + `GET /models/{series}`
 - [x] Live demo shows all candidates, the auto-selected model and its interval band
 
+## v0.4: Damped trend + multiplicative seasonality ✅
+- [x] Multiplicative Holt-Winters and damped-trend Holt as extra candidates (7 in total), from scratch on the same recursion
+- [x] Multiplicative auto-selected for e-commerce (backtest MAPE 4.54% → 4.19%) and retail; leaderboard + demo updated
+
 ## Next
-- [ ] Multiplicative Holt-Winters and damped trend as extra candidates (e-commerce has multiplicative seasonality)
 - [ ] Real public dataset (e.g. US Census retail sales) behind the same `load_series` interface
 - [ ] Data validation on load (missing months, outliers) with clear errors
 - [ ] Drift monitoring: compare live errors with backtest errors and alert when they diverge

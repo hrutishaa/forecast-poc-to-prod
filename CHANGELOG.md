@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0] - 2026-12-01
+### Added
+- `forecast/ets.py`: **multiplicative Holt-Winters** (`ets_hw_mul`, season scales with the level; rejects non-positive series)
+  and **damped-trend Holt** (`ets_holt_damped`, damping factor φ fitted in [0.8, 0.98] alongside α/β). One shared
+  recursion now covers all 5 ETS kinds; `damped_sum()` gives the φ + … + φʰ forecast multiplier.
+- Both are selection candidates (7 in total) in `config.toml`, the API `model` field and the live demo.
+- 7 new tests (50 total): hand-computed multiplicative recursion, damped-sum closed form, multiplicative recovers a
+  trend × season series within 0.1% (additive misses by >2%), damped trend levels off and beats Holt on a saturating
+  series by >2x, positivity check, e-commerce selection + interval coverage.
+### Changed
+- Auto-selection now ships Holt-Winters multiplicative for e-commerce (backtest MAPE 4.54% → 4.19%; 12-month holdout
+  5.08% → 4.28%) and retail (0.94% → 0.91%); energy keeps Holt-Winters additive (1.54% vs 1.55%). Production versions:
+  `ets_hw_mul-4531438972` (retail, e-commerce) and `ets_hw_add-705b00b4ca` (energy).
+- Retail Holt-Winters additive backtest MAPE prints as 0.94% instead of 0.95% (same model; floating-point order in the
+  shared recursion moved the third decimal across the rounding boundary).
+
 ## [0.3.0] - 2026-11-21
 ### Added
 - `forecast/ets.py`: exponential smoothing written from scratch: simple (SES), Holt linear trend and additive

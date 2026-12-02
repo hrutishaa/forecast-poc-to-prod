@@ -7,7 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head><body>
 <header>
-  <div><h1>Forecast: PoC → Production</h1><p class="sub">Five candidate models (seasonal-naive baseline, gradient boosting, and three exponential-smoothing / Holt-Winters models) get the same rolling backtest, and the lowest-error one is picked automatically for each series. Versioned config and a FastAPI service sit behind it. This page shows the precomputed results from that pipeline.</p></div>
+  <div><h1>Forecast: PoC → Production</h1><p class="sub">Seven candidate models (seasonal-naive baseline, gradient boosting, and five exponential-smoothing models: SES, Holt, damped-trend Holt, and additive and multiplicative Holt-Winters) get the same rolling backtest, and the lowest-error one is picked automatically for each series. Versioned config and a FastAPI service sit behind it. This page shows the precomputed results from that pipeline.</p></div>
   <a class="gh" href="https://github.com/hrutishaa/forecast-poc-to-prod">View code on GitHub</a>
 </header>
 <section class="controls">

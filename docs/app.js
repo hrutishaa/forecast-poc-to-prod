@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id); let D, view="backtest", chart;
-const NAMES={seasonal_naive:"Seasonal naive (baseline)",gbm_lags:"Gradient boosting + lags",ets_simple:"ETS simple (SES)",ets_holt:"ETS Holt (trend)",ets_hw_add:"Holt-Winters additive"};
-const COLORS={seasonal_naive:"#93a0bd",gbm_lags:"#5b8cff",ets_simple:"#c38bff",ets_holt:"#ffb35b",ets_hw_add:"#2ecc8f"};
+const NAMES={seasonal_naive:"Seasonal naive (baseline)",gbm_lags:"Gradient boosting + lags",ets_simple:"ETS simple (SES)",ets_holt:"ETS Holt (trend)",ets_holt_damped:"ETS Holt damped trend",ets_hw_add:"Holt-Winters additive",ets_hw_mul:"Holt-Winters multiplicative"};
+const COLORS={seasonal_naive:"#93a0bd",gbm_lags:"#5b8cff",ets_simple:"#c38bff",ets_holt:"#ffb35b",ets_holt_damped:"#e0c341",ets_hw_add:"#2ecc8f",ets_hw_mul:"#ff6b8b"};
 const mape=(a,p)=>a.reduce((s,x,i)=>s+Math.abs((x-p[i])/x),0)/a.length*100;
 const smape=(a,p)=>a.reduce((s,x,i)=>s+2*Math.abs(x-p[i])/(Math.abs(x)+Math.abs(p[i])||1),0)/a.length*100;
 const rmse=(a,p)=>Math.sqrt(a.reduce((s,x,i)=>s+(x-p[i])**2,0)/a.length);

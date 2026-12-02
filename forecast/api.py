@@ -19,7 +19,8 @@ from .train import resolve_model
 CFG = load_config()
 app = FastAPI(title="forecast-poc-to-prod", version=__version__)
 
-ModelName = Literal["auto", "seasonal_naive", "gbm_lags", "ets_simple", "ets_holt", "ets_hw_add"]
+ModelName = Literal["auto", "seasonal_naive", "gbm_lags", "ets_simple", "ets_holt", "ets_holt_damped",
+                    "ets_hw_add", "ets_hw_mul"]
 
 
 class ForecastRequest(BaseModel):

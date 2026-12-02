@@ -70,7 +70,8 @@ class GBMForecaster:
         return pd.Series(out, index=idx[-horizon:])
 
 
-ETS_MODELS = {"ets_simple": "simple", "ets_holt": "holt", "ets_hw_add": "holt_winters_add"}
+ETS_MODELS = {"ets_simple": "simple", "ets_holt": "holt", "ets_holt_damped": "holt_damped",
+              "ets_hw_add": "holt_winters_add", "ets_hw_mul": "holt_winters_mul"}
 CANDIDATES = ("seasonal_naive", "gbm_lags", *ETS_MODELS)
 
 

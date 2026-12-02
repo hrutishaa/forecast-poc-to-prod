@@ -18,7 +18,7 @@ def test_forecast_happy_path():
     assert r.status_code == 200
     body = r.json()
     assert body["horizon"] == 6 and len(body["forecast"]) == 6
-    assert body["model"] == "ets_hw_add"  # auto-selected: lowest backtest MAPE on retail_sales
+    assert body["model"] == "ets_hw_mul"  # auto-selected: lowest backtest MAPE on retail_sales
     assert body["model_version"].startswith(body["model"] + "-")
     assert body["forecast"][0]["date"] == "2026-01-01"
 
@@ -32,7 +32,7 @@ def test_forecast_with_explicit_model_returns_that_model_and_interval():
 
 def test_model_leaderboard_endpoint():
     body = client.get("/models/energy_demand").json()
-    assert body["winner"] == body["leaderboard"][0]["model"] and len(body["leaderboard"]) == 5
+    assert body["winner"] == body["leaderboard"][0]["model"] and len(body["leaderboard"]) == 7
     assert {"mape", "smape", "rmse"} <= set(body["leaderboard"][0])
     assert client.get("/models/nope").status_code == 404
 

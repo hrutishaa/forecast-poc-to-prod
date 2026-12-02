@@ -1,7 +1,8 @@
 # Production config: changing anything here changes the model version hash.
 [model]
 name = "auto"                # "auto" (backtest-based selection per series) or one model:
-                             # "seasonal_naive", "gbm_lags", "ets_simple", "ets_holt", "ets_hw_add"
+                             # "seasonal_naive", "gbm_lags", "ets_simple", "ets_holt", "ets_holt_damped",
+                             # "ets_hw_add", "ets_hw_mul"
 season_length = 12
 lags = [1, 2, 3, 6, 12]
 rolling_windows = [3, 12]
@@ -23,5 +24,5 @@ n_origins = 12               # past cut-offs used to measure real forecast error
 
 [selection]
 # Used when [model] name = "auto": every candidate gets the same rolling backtest, lowest error ships.
-candidates = ["seasonal_naive", "gbm_lags", "ets_simple", "ets_holt", "ets_hw_add"]
+candidates = ["seasonal_naive", "gbm_lags", "ets_simple", "ets_holt", "ets_holt_damped", "ets_hw_add", "ets_hw_mul"]
 metric = "mape"              # "mape", "smape" or "rmse"
