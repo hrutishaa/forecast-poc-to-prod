@@ -12,6 +12,7 @@ from .data import SERIES, load_series
 from .intervals import calibrate
 from .models import CANDIDATES, build_model
 from .selection import select_model
+from .validation import check_series
 
 
 def resolve_model(y, cfg, model: str | None = None):
@@ -26,11 +27,12 @@ def resolve_model(y, cfg, model: str | None = None):
 def train(series: str, cfg=None, root=registry.ARTIFACTS, model: str | None = None) -> dict:
     cfg = cfg or load_config()
     y = load_series(series)
+    quality = check_series(y, series, season_length=cfg.model.season_length)  # bad data stops here, with dates
     mc, sel = resolve_model(y, cfg, model)
     model_bt = backtest(y, lambda: build_model(mc), cfg.horizon, cfg.folds)
     base_bt = backtest(y, lambda: build_model(replace(cfg.model, name="seasonal_naive")), cfg.horizon, cfg.folds)
     metrics = {"model": model_bt, "baseline": base_bt,
-               "beats_baseline": model_bt["mape"] < base_bt["mape"]}
+               "beats_baseline": model_bt["mape"] < base_bt["mape"], "data_quality": quality.to_dict()}
     if sel is not None:
         metrics["selection"] = sel
     fitted = build_model(mc).fit(y)

@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.0] - 2026-12-09
+### Added
+- `forecast/validation.py`: data validation on load. Hard errors (all listed at once, with dates) for missing months,
+  NaN/infinite values, duplicate or unsorted dates, dates not on the 1st of the month, non-numeric values and less than
+  two seasons of history. Warnings for zero/negative values and for outliers, found with a modified z-score
+  (Iglewicz & Hoaglin, threshold 3.5) on the residual after a rolling-median trend and a median seasonal profile;
+  positive series are scored on the log scale so growing multiplicative seasonality isn't flagged.
+- `python -m forecast.train` refuses bad data with a `DataValidationError` (a `ValueError`) and stores the report in
+  the registry as `metrics.data_quality`.
+- `GET /data-quality/{series}` and a CLI for your own files:
+  `python -m forecast.validation --csv sales.csv --date-col month --value-col revenue` (exit code 1 on errors).
+- Live demo: a "Data checks before training" panel per series, and a messy copy of retail sales (one month missing,
+  one blank, one ×1.35 spike) showing the errors that stop training and the spike still flagged after the gaps are filled.
+- 13 new tests (63 total). The three built-in series pass with zero outliers; a ×1.4 spike is the only point flagged.
+
 ## [0.4.0] - 2026-12-01
 ### Added
 - `forecast/ets.py`: **multiplicative Holt-Winters** (`ets_hw_mul`, season scales with the level; rejects non-positive series)

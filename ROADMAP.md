@@ -20,9 +20,13 @@
 - [x] Multiplicative Holt-Winters and damped-trend Holt as extra candidates (7 in total), from scratch on the same recursion
 - [x] Multiplicative auto-selected for e-commerce (backtest MAPE 4.54% → 4.19%) and retail; leaderboard + demo updated
 
+## v0.5: Data validation on load ✅
+- [x] `forecast/validation.py`: missing months, NaN/inf, duplicate/unsorted/off-month dates and too-short history stop training with dated errors
+- [x] Robust outlier scan (modified z-score after removing trend + seasonality, log scale for positive series) reported as warnings
+- [x] Report stored in the registry, `GET /data-quality/{series}`, CSV CLI, and a "messy export" panel in the live demo
+
 ## Next
 - [ ] Real public dataset (e.g. US Census retail sales) behind the same `load_series` interface
-- [ ] Data validation on load (missing months, outliers) with clear errors
 - [ ] Drift monitoring: compare live errors with backtest errors and alert when they diverge
 - [ ] Scheduled retraining workflow that opens a PR when a new version beats the current one
 - [ ] MLflow tracking as an optional registry backend

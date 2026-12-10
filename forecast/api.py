@@ -15,6 +15,7 @@ from .intervals import Calibration, calibrate
 from .models import build_model
 from .selection import select_model
 from .train import resolve_model
+from .validation import validate_series
 
 CFG = load_config()
 app = FastAPI(title="forecast-poc-to-prod", version=__version__)
@@ -96,6 +97,14 @@ def model_leaderboard(series: str):
     if series not in SERIES:
         raise HTTPException(404, f"unknown series {series!r}")
     return {"series": series, **_selection(series)}
+
+
+@app.get("/data-quality/{series}")
+def data_quality(series: str):
+    """Validation report for the series: hard errors (missing months, NaN, duplicates...), warnings, outliers."""
+    if series not in SERIES:
+        raise HTTPException(404, f"unknown series {series!r}")
+    return validate_series(load_series(series), series, season_length=CFG.model.season_length).to_dict()
 
 
 @app.post("/forecast", response_model=ForecastResponse)

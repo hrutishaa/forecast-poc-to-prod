@@ -15,6 +15,22 @@ function lines(src,nul,h,sel){
   return D.models.map(k=>({label:NAMES[k]+(k===sel?" ★ selected":""),data:nul.concat(src[k].slice(0,h)),borderColor:COLORS[k],
     borderWidth:k===sel?3:1.5,borderDash:k==="seasonal_naive"?[5,5]:[],pointRadius:k===sel?2:0,hidden:!(k===sel||k==="seasonal_naive")}));
 }
+const esc=t=>String(t).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const li=(xs,cls)=>xs.map(x=>`<li class="${cls}">${esc(x)}</li>`).join("");
+function dq(q){
+  if(!q){$("dq").innerHTML="";return;}
+  const checks=["Monthly dates on the 1st, sorted, no duplicates","No missing months","No blank (NaN) or infinite values",
+    "At least two full seasons of history","Outlier scan (robust z-score after removing trend + seasonality)"];
+  $("dq").innerHTML=`<p class="hint" style="margin:0 0 6px">${q.n_points} months, ${q.start} → ${q.end}. Training refuses to run if any hard check fails.</p>`+
+    `<ul class="dq">${q.ok?li(checks,"pass"):li(q.errors,"fail")}${li(q.warnings,"warn")}</ul>`;
+}
+function dqExample(x){
+  if(!x){return;}
+  $("dqx").innerHTML=`<p class="hint" style="margin:0 0 6px">Same retail series with three problems injected: ${esc(x.problems_injected.join("; "))}.</p>`+
+    `<b>Before:</b> training stops with<ul class="dq">${li(x.before.errors,"fail")}</ul>`+
+    `<b>After filling the gaps:</b> it trains, and the spike is still flagged for a human<ul class="dq">${x.after_filling_gaps.ok?li(["All hard checks pass"],"pass"):""}${li(x.after_filling_gaps.warnings,"warn")}</ul>`+
+    `<p class="hint" style="margin:6px 0 0">Run it on your own file: <code>python -m forecast.validation --csv sales.csv --date-col month --value-col revenue</code></p>`;
+}
 function render(){
   const s=D.series[$("series").value], h=+$("h").value; $("hval").textContent=h; document.querySelectorAll(".hh").forEach(e=>e.textContent=h);
   $("desc").textContent=s.description;
@@ -47,14 +63,14 @@ function render(){
     ds=[{label:"History",data:s.values.slice(start),borderColor:"#e7ecf7",pointRadius:0},...lines(s.future,nul,h,sf),...band(s.future_band[sf],nul,h,lvl,COLORS[sf])];
     $("chartTitle").textContent=`Future forecast: next ${h} months from ${s.dates[n-1]} (production pick: ${NAMES[sf]})`;
   }
-  $("ver").textContent=s.model_version;
+  $("ver").textContent=s.model_version; dq(s.data_quality);
   if(window.Chart){Chart.defaults.color="#93a0bd";Chart.defaults.borderColor="#24304d"; if(chart) chart.destroy();
     chart=new Chart($("chart"),{type:"line",data:{labels,datasets:ds},options:{interaction:{mode:"index",intersect:false},spanGaps:false,
       plugins:{legend:{labels:{filter:i=>!i.text.endsWith("(lower)")}}}}});}
-  $("curl").textContent=`docker build -t forecast . && docker run -p 8000:8000 forecast\n\ncurl localhost:8000/models/${$("series").value}      # backtest leaderboard\n\ncurl -X POST localhost:8000/forecast -H 'Content-Type: application/json' \\\n  -d '{"series": "${$("series").value}", "horizon": ${h}, "model": "auto"}'`;
+  $("curl").textContent=`docker build -t forecast . && docker run -p 8000:8000 forecast\n\ncurl localhost:8000/models/${$("series").value}      # backtest leaderboard\ncurl localhost:8000/data-quality/${$("series").value}  # validation report\n\ncurl -X POST localhost:8000/forecast -H 'Content-Type: application/json' \\\n  -d '{"series": "${$("series").value}", "horizon": ${h}, "model": "auto"}'`;
 }
 fetch("data.json").then(r=>r.json()).then(d=>{D=d;
   $("series").innerHTML=Object.keys(d.series).map(k=>`<option value="${k}">${k.replace(/_/g," ")}</option>`).join("");
   $("series").value="retail_sales"; $("series").onchange=render; $("h").oninput=render;
   document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll(".seg button").forEach(x=>x.classList.toggle("on",x===b));render();});
-  render();});
+  dqExample(d.validation_example); render();});

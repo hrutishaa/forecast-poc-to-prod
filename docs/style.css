@@ -18,3 +18,10 @@ th{position:sticky;top:0;background:var(--card);cursor:pointer;user-select:none}
 footer{color:var(--mut);font-size:12px;margin-top:20px}
 input[type=range]{width:200px}.seg{display:flex;gap:6px}.seg button{background:transparent;border:1px solid var(--line);color:var(--mut);padding:7px 12px;border-radius:8px;cursor:pointer}.seg button.on{border-color:var(--acc);color:var(--ink);background:#1b2547}
 .desc{color:var(--mut);margin:0 0 10px}.win{color:var(--good);font-weight:700}
+
+ul.dq{margin:6px 0 10px;padding-left:0;list-style:none;font-size:13px;line-height:1.5}
+ul.dq li{padding-left:20px;position:relative;margin:2px 0}
+ul.dq li::before{position:absolute;left:0}
+ul.dq li.pass::before{content:"✓";color:#2ecc8f}
+ul.dq li.fail::before{content:"✗";color:#ff6b8b}
+ul.dq li.warn::before{content:"!";color:#ffb35b;font-weight:700}

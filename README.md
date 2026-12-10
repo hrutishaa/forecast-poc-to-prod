@@ -16,6 +16,26 @@ Most forecasting projects stop at a notebook with a nice chart. This repo goes f
 
 *3-fold rolling-origin backtest, 12-month horizon. These numbers are recomputed in CI.*
 
+### Data validation on load (v0.5)
+
+Bad input is the most common way a forecast goes wrong in production, and it usually fails silently: a month missing from an export just shifts every lag feature by one. So training now checks the data first and **stops with a clear, dated error** instead of fitting on it:
+
+| Check | Result |
+|---|---|
+| Missing months, blank (NaN) or infinite values | error: `1 missing month(s): 2021-05-01` |
+| Duplicate, unsorted, or not-on-the-1st dates; non-numeric values | error |
+| Less than two full seasons (24 months) of history | error |
+| Zero/negative values | warning (multiplicative Holt-Winters and MAPE can't use them) |
+| Outliers: modified z-score > 3.5 after removing trend + seasonality (log scale for positive data) | warning, with the value and what was expected |
+
+```bash
+python -m forecast.validation                                                # the built-in series: all pass, 0 outliers
+python -m forecast.validation --csv sales.csv --date-col month --value-col revenue   # your own file, exit code 1 on errors
+curl localhost:8000/data-quality/retail_sales                                # same report from the API
+```
+
+On a messy copy of retail sales (one month dropped, one value blanked, one month ×1.35) it reports `1 missing month(s): 2021-05-01` and `1 missing value(s) (NaN) on: 2023-02-01`; after filling the gaps it trains and still flags `2022-08-01 = 698.72 vs ~525.09 expected` for a person to look at. Seasonal peaks like retail's December jump are not flagged. The report is saved next to each model in the registry, and the live demo shows it.
+
 ### Damped trend + multiplicative Holt-Winters (v0.4)
 
 Two more exponential-smoothing candidates, still written from scratch in `forecast/ets.py` on the same recursion:

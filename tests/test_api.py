@@ -49,3 +49,9 @@ def test_forecast_validates_horizon_and_series():
     assert client.post("/forecast", json={"series": "retail_sales", "horizon": 0}).status_code == 422
     assert client.post("/forecast", json={"series": "retail_sales", "horizon": 999}).status_code == 422
     assert client.post("/forecast", json={"series": "nope", "horizon": 3}).status_code == 404
+
+
+def test_data_quality_endpoint():
+    body = client.get("/data-quality/retail_sales").json()
+    assert body["ok"] and body["n_points"] == 96 and body["errors"] == [] and body["start"] == "2018-01-01"
+    assert client.get("/data-quality/nope").status_code == 404
