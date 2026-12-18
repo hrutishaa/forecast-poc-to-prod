@@ -25,3 +25,22 @@ def test_export_demo_payload(tmp_path):
         sel = s["selection"][view]
         assert sel["winner"] == sel["leaderboard"][0]["model"]
     assert s["model_version"].startswith(s["selection"]["future"]["winner"] + "-")
+    for name, series in p["series"].items():
+        drift = series["drift"]
+        assert drift["model"] == series["selection"]["future"]["winner"]
+        assert drift["shift"] == 1.3
+        for key in ("healthy", "drifted"):
+            block = drift[key]
+            assert block["status"] in {"ok", "warning", "alert"}
+            for field in ("live_mape", "live_rmse", "live_bias", "live_coverage", "mape_ratio", "rmse_ratio",
+                          "backtest_mape", "backtest_rmse", "expected_coverage", "residuals", "reasons",
+                          "recommendation", "signals"):
+                assert field in block, (name, key, field)
+            assert block["n"] == len(block["residuals"]) == 12
+            assert block["expected_coverage"] == 0.8
+        assert drift["healthy"]["status"] == "ok", (name, drift["healthy"]["reasons"])
+        assert drift["drifted"]["status"] == "alert", (name, drift["drifted"]["reasons"])
+        assert drift["drifted"]["mape_ratio"] > drift["healthy"]["mape_ratio"]
+        assert drift["drifted"]["live_coverage"] < 0.5
+        assert "Retrain" in drift["drifted"]["recommendation"]
+        assert drift["healthy"]["recommendation"]

@@ -26,3 +26,14 @@ n_origins = 12               # past cut-offs used to measure real forecast error
 # Used when [model] name = "auto": every candidate gets the same rolling backtest, lowest error ships.
 candidates = ["seasonal_naive", "gbm_lags", "ets_simple", "ets_holt", "ets_holt_damped", "ets_hw_add", "ets_hw_mul"]
 metric = "mape"              # "mape", "smape" or "rmse"
+
+[drift]
+# Live error divided by the registered backtest. Bias is a fraction (0.10 = 10%).
+# Coverage thresholds are absolute: alert when fewer than half of actuals fall in the band.
+mape_ratio_warning = 1.5
+mape_ratio_alert = 2.0
+rmse_ratio_warning = 1.5
+rmse_ratio_alert = 2.0
+bias_warning = 0.10
+coverage_warning = 0.65
+coverage_alert = 0.50

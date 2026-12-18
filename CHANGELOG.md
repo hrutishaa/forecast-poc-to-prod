@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.0] - 2026-12-17
+### Added
+- `forecast/drift.py`: compare a live window `(date, actual, predicted, lower?, upper?)` with the registered model's backtest MAPE, RMSE and expected interval coverage. Reports `live_mape`, `live_rmse`, `live_bias` (mean signed percentage error), `live_coverage`, `mape_ratio`, `rmse_ratio` and per-point residuals.
+- Status is `ok`, `warning` or `alert`. Warning at a MAPE or RMSE ratio ≥ 1.5, |bias| ≥ 10%, or coverage < 65%. Alert at a ratio ≥ 2 or coverage < 50%. A backtest metric of 0 ratios to 1 when live is also 0, and to an alert otherwise. Each report includes the rules that fired and a retrain recommendation. Thresholds are in `config.toml` `[drift]` and overridable per call.
+- CLI: `python -m forecast.drift --series retail_sales --csv live.csv` (or pass `--backtest-mape` and `--backtest-rmse`). `--json` prints the report. Exit code 2 on alert, 1 on warning, so a scheduled job can gate on it.
+- `POST /drift/check` looks up the registered baseline (404 for an unknown series or a series with no artifact) and returns the same report.
+- Live demo: a Drift monitor panel per series, fed by real `check_drift` runs on the 12 months after the training cutoff and on that same forecast with actuals raised 30%.
+- 13 new tests (76 total).
+
 ## [0.5.0] - 2026-12-09
 ### Added
 - `forecast/validation.py`: data validation on load. Hard errors (all listed at once, with dates) for missing months,

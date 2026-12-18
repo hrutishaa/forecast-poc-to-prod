@@ -25,3 +25,15 @@ ul.dq li::before{position:absolute;left:0}
 ul.dq li.pass::before{content:"✓";color:#2ecc8f}
 ul.dq li.fail::before{content:"✗";color:#ff6b8b}
 ul.dq li.warn::before{content:"!";color:#ffb35b;font-weight:700}
+
+.badge{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.04em;padding:3px 10px;border-radius:999px;vertical-align:middle}
+.badge.ok{background:#12382a;color:#2ecc8f}
+.badge.warning{background:#3a2f12;color:#ffb35b}
+.badge.alert{background:#3b1520;color:#ff6b8b}
+.rec{margin:12px 0 8px;padding:10px 12px;border-radius:8px;background:#0b1020;border:1px solid var(--line);line-height:1.5}
+.rec.ok{border-color:#1f6b4a}
+.rec.warning{border-color:#8a6a22}
+.rec.alert{border-color:#8a3040}
+#driftCard .seg{margin-top:4px}
+#drift .kpi .v{font-size:20px}
+#drift .kpi .v .hint{display:block;font-size:12px;font-weight:400}

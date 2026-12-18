@@ -3,10 +3,10 @@
 [![CI](https://github.com/hrutishaa/forecast-poc-to-prod/actions/workflows/ci.yml/badge.svg)](https://github.com/hrutishaa/forecast-poc-to-prod/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**🔴 Live demo: https://hrutishaa.github.io/forecast-poc-to-prod/** (pick a series, drag the horizon, see which of 7 models the backtest auto-selected, compare it with the baseline against actuals, with an 80% prediction-interval band)
+**🔴 Live demo: https://hrutishaa.github.io/forecast-poc-to-prod/** (pick a series, drag the horizon, see which of 7 models the backtest auto-selected, compare it with the baseline against actuals, with an 80% prediction-interval band, and toggle a live window between healthy and drifted)
 
 Most forecasting projects stop at a notebook with a nice chart. This repo goes further: it takes that notebook to something you can deploy, with
-**a baseline you have to beat → leak-free features → rolling backtests → automatic model selection → prediction intervals → versioned config → model registry → FastAPI `/forecast` → Docker → CI**.
+**a baseline you have to beat → leak-free features → rolling backtests → automatic model selection → prediction intervals → data validation → drift monitoring → versioned config → model registry → FastAPI `/forecast` → Docker → CI**.
 
 | Series (monthly, 96 pts) | Seasonal-naive MAPE | GBM + lags MAPE | Holt-Winters add. MAPE | Holt-Winters mult. MAPE | Auto-selected | Error reduction vs baseline |
 |---|---|---|---|---|---|---|
@@ -15,6 +15,29 @@ Most forecasting projects stop at a notebook with a nice chart. This repo goes f
 | energy_demand | 1.95% | 1.94% | **1.54%** | 1.55% | Holt-Winters additive | −21% |
 
 *3-fold rolling-origin backtest, 12-month horizon. These numbers are recomputed in CI.*
+
+### Drift monitoring (v0.6)
+
+A model can pass its backtest and still go wrong in production, quietly, when the series changes regime. `forecast/drift.py` scores a live window of `(date, actual, predicted, lower?, upper?)` against the **backtest MAPE, RMSE and expected interval coverage** stored with the registered model:
+
+| | Rule |
+|---|---|
+| live MAPE, RMSE | same definitions as the backtest, so `mape_ratio = live / backtest` (a backtest of 0 stays a ratio of 1 when live is also 0, and is an alert otherwise) |
+| live bias | mean of `(actual − predicted) / actual`. `+0.10` means actuals ran 10% above the forecast |
+| live coverage | share of actuals inside the prediction interval, when bounds are present |
+| warning | MAPE or RMSE ratio ≥ 1.5, \|bias\| ≥ 10%, or coverage < 65% |
+| alert | MAPE or RMSE ratio ≥ 2, or coverage < 50% |
+
+Thresholds live in `config.toml` under `[drift]` and can be overridden per call. Every report lists the rules that fired and a recommendation: keep the model, schedule a retrain, or retrain before trusting it. Alert is exit code **2**, so a cron job or CI step can gate on it.
+
+```bash
+python -m forecast.drift --series retail_sales --csv live.csv          # human-readable; exit 2 on alert
+python -m forecast.drift --csv live.csv --backtest-mape 0.91 --backtest-rmse 4.2 --json
+curl -X POST localhost:8000/drift/check -H 'Content-Type: application/json' \
+  -d '{"series":"retail_sales","observations":[{"date":"2026-01-01","actual":100,"predicted":101,"lower":90,"upper":110}]}'
+```
+
+The live demo's Drift monitor panel runs this same check on two real windows per series: the 12 months right after the training cutoff, and that same forecast with actuals raised 30% (a level shift). Healthy stays **OK**; the regime shift comes back **ALERT** with a retrain recommendation.
 
 ### Data validation on load (v0.5)
 
@@ -111,7 +134,7 @@ Honest check on the demo's 12-month holdout for the v0.2 GBM model (band calibra
 
 The e-commerce miss is a real finding, not a bug: on a fast, exponentially growing series the recursive GBM's errors on
 unseen months are bigger than its past errors, so the band is too narrow. That is exactly what intervals plus a coverage
-check are for, and it is the motivation for the drift-monitoring item on the roadmap. (In v0.3 the auto-selected Holt-Winters model
+check are for, and it is the motivation for the drift monitoring shipped in v0.6. (In v0.3 the auto-selected Holt-Winters model
 covers 9/12 on the same months.)
 
 ## Architecture
@@ -128,12 +151,14 @@ flowchart LR
       E[ets.py<br/>SES, Holt, damped Holt,<br/>Holt-Winters add + mult] --> M
       M --> B[backtest.py<br/>rolling-origin MAPE / sMAPE / RMSE]
       B --> S[selection.py<br/>lowest backtest error wins]
+      B --> DR[drift.py<br/>live vs backtest alert]
       M --> I[intervals.py<br/>split conformal 80% bands]
       CFG[config.toml] -->|version = hash of config| T[train.py]
       S --> T --> R[(registry<br/>artifacts/series/version<br/>+ leaderboard)]
       I --> T
     end
-    R --> API[FastAPI<br/>POST /forecast]
+    R --> API[FastAPI<br/>POST /forecast<br/>POST /drift/check]
+    DR --> API
     API --> DK[Docker image]
     T --> EX[scripts/export_demo.py] --> GP[GitHub Pages<br/>live demo]
     CI[GitHub Actions] -.tests, train, export, docker smoke test.-> PKG
@@ -145,6 +170,7 @@ flowchart LR
 - **Selection by backtest, not by taste.** Every candidate gets the same folds and the winner is chosen by error, per series. A simple classical model winning against GBM is a result worth shipping, not hiding.
 - **Trees can't extrapolate trends,** so the GBM learns *first differences* and the predictions are added back up to levels.
 - **Intervals from real errors.** Bands come from out-of-sample errors per step ahead (split conformal), are stored with the model in the registry, and refuse to claim a level the calibration data can't support (e.g. 95% from 10 errors raises an error).
+- **Drift is a comparison, not a new model.** Live MAPE, RMSE, bias and interval coverage are scored against the backtest stored with the registered model. The thresholds are explicit (1.5× warns, 2× alerts), so the reason on the report is the reason an on-call engineer sees.
 - **Versioning by config hash.** `ets_hw_mul-4531438972` means "this exact config". Retraining with the same config overwrites the same version, and any config change creates a new version alongside the old one, which makes rollback easy.
 - **Free, instant demo.** The static page reads results that the pipeline precomputed (`docs/data.json`), so there are no servers or keys to keep running.
 
@@ -154,7 +180,7 @@ flowchart LR
 git clone https://github.com/hrutishaa/forecast-poc-to-prod && cd forecast-poc-to-prod
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest                                                  # 50 tests
+pytest                                                  # 76 tests
 python -m forecast.selection                            # print the backtest leaderboard per series
 python -m forecast.train                                # select + backtest + register all series
 python -m forecast.train --model gbm_lags               # or pin one model instead of "auto"
@@ -165,6 +191,8 @@ uvicorn forecast.api:app --reload                       # http://localhost:8000/
 curl -X POST localhost:8000/forecast -H 'Content-Type: application/json' \
   -d '{"series": "retail_sales", "horizon": 12}'                    # model defaults to "auto"
 curl localhost:8000/models/retail_sales                             # selection leaderboard
+curl -X POST localhost:8000/drift/check -H 'Content-Type: application/json' \
+  -d '{"series": "retail_sales", "observations": [{"date": "2026-01-01", "actual": 100, "predicted": 101, "lower": 90, "upper": 110}]}'
 ```
 
 With Docker:
@@ -181,12 +209,13 @@ docker build -t forecast . && docker run -p 8000:8000 forecast
 | GET | `/series` | available series |
 | GET | `/models/{series}` | model-selection leaderboard (MAPE, sMAPE, RMSE per candidate) and the winner |
 | POST | `/forecast` | `{"series": str, "horizon": 1..24, "model": "auto" \| "seasonal_naive" \| "gbm_lags" \| "ets_simple" \| "ets_holt" \| "ets_holt_damped" \| "ets_hw_add" \| "ets_hw_mul"}` → dated forecast with `lower`/`upper` 80% interval + `interval_level` + `model` + `model_version` |
+| POST | `/drift/check` | `{"series": str, "observations": [{date, actual, predicted, lower?, upper?}], "thresholds?": {...}}` → live vs backtest MAPE/RMSE/bias/coverage, status `ok` \| `warning` \| `alert`, reasons and a retrain recommendation. 404 if the series has no registered model |
 
 ## Project layout
 
 ```
-forecast/      config, data, features, models, ets, backtest, selection, intervals, registry, train, api
-tests/         50 pytest tests (leakage, metrics, models, ETS, selection, intervals, registry, API, demo export)
+forecast/      config, data, features, models, ets, backtest, selection, intervals, validation, drift, registry, train, api
+tests/         76 pytest tests (leakage, metrics, models, ETS, selection, intervals, validation, drift, registry, API, demo export)
 notebooks/     the original PoC notebook (the "before" picture)
 scripts/       export_demo.py → docs/data.json
 docs/          static live demo (GitHub Pages)
