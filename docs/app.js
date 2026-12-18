@@ -63,14 +63,35 @@ function render(){
     ds=[{label:"History",data:s.values.slice(start),borderColor:"#e7ecf7",pointRadius:0},...lines(s.future,nul,h,sf),...band(s.future_band[sf],nul,h,lvl,COLORS[sf])];
     $("chartTitle").textContent=`Future forecast: next ${h} months from ${s.dates[n-1]} (production pick: ${NAMES[sf]})`;
   }
-  $("ver").textContent=s.model_version; dq(s.data_quality);
+  $("ver").textContent=s.model_version; dq(s.data_quality); renderDrift();
   if(window.Chart){Chart.defaults.color="#93a0bd";Chart.defaults.borderColor="#24304d"; if(chart) chart.destroy();
     chart=new Chart($("chart"),{type:"line",data:{labels,datasets:ds},options:{interaction:{mode:"index",intersect:false},spanGaps:false,
       plugins:{legend:{labels:{filter:i=>!i.text.endsWith("(lower)")}}}}});}
-  $("curl").textContent=`docker build -t forecast . && docker run -p 8000:8000 forecast\n\ncurl localhost:8000/models/${$("series").value}      # backtest leaderboard\ncurl localhost:8000/data-quality/${$("series").value}  # validation report\n\ncurl -X POST localhost:8000/forecast -H 'Content-Type: application/json' \\\n  -d '{"series": "${$("series").value}", "horizon": ${h}, "model": "auto"}'`;
+  $("curl").textContent=`docker build -t forecast . && docker run -p 8000:8000 forecast\n\ncurl localhost:8000/models/${$("series").value}      # backtest leaderboard\ncurl localhost:8000/data-quality/${$("series").value}  # validation report\n\ncurl -X POST localhost:8000/forecast -H 'Content-Type: application/json' \\\n  -d '{"series": "${$("series").value}", "horizon": ${h}, "model": "auto"}'\n\ncurl -X POST localhost:8000/drift/check -H 'Content-Type: application/json' \\\n  -d '{"series": "${$("series").value}", "observations": [{"date": "2026-01-01", "actual": 100, "predicted": 101, "lower": 90, "upper": 110}]}'`;
+}
+let driftView="healthy";
+function ratioText(x){return x==null?"∞":f(x)+"×";}
+function renderDrift(){
+  const host=$("drift"); if(!host) return;
+  const s=D.series[$("series").value], block=s.drift&&s.drift[driftView];
+  if(!block){host.innerHTML='<p class="hint">No drift scenarios in this export. Run python scripts/export_demo.py.</p>';return;}
+  const t=block.thresholds||{}, cov=block.live_coverage==null?"n/a":pct(block.live_coverage);
+  const exp=pct(block.expected_coverage), cls=block.status==="ok"?"pass":block.status==="warning"?"warn":"fail";
+  const label=(s.drift.labels&&s.drift.labels[driftView])||"";
+  host.innerHTML=`<p class="hint" style="margin:10px 0 0">${esc(label)}</p>`+
+    `<div class="kpis" style="margin-top:10px">`+
+    `<div class="kpi"><div class="l">Status</div><div class="v"><span class="badge ${esc(block.status)}">${esc(block.status.toUpperCase())}</span></div></div>`+
+    `<div class="kpi"><div class="l">Live MAPE vs backtest</div><div class="v">${f(block.live_mape)}%<span class="hint">vs ${f(block.backtest_mape)}%</span></div></div>`+
+    `<div class="kpi"><div class="l">MAPE ratio</div><div class="v">${ratioText(block.mape_ratio)}<span class="hint">warn ${f(t.mape_ratio_warning)}× · alert ${f(t.mape_ratio_alert)}×</span></div></div>`+
+    `<div class="kpi"><div class="l">Interval coverage</div><div class="v">${cov}<span class="hint">vs ${exp} expected</span></div></div>`+
+    `</div>`+
+    `<p class="rec ${esc(block.status)}">${esc(block.recommendation)}</p>`+
+    `<ul class="dq">${(block.reasons||[]).map(r=>`<li class="${cls}">${esc(r)}</li>`).join("")}</ul>`+
+    `<p class="hint" style="margin:6px 0 0">Same check as <code>python -m forecast.drift --csv live.csv --series ${esc($("series").value)}</code> (exit code 2 on alert) and <code>POST /drift/check</code>. Warning also fires on RMSE ratio ≥ ${f(t.rmse_ratio_warning)} or |bias| ≥ ${pct(t.bias_warning||0)}.</p>`;
 }
 fetch("data.json").then(r=>r.json()).then(d=>{D=d;
   $("series").innerHTML=Object.keys(d.series).map(k=>`<option value="${k}">${k.replace(/_/g," ")}</option>`).join("");
   $("series").value="retail_sales"; $("series").onchange=render; $("h").oninput=render;
-  document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll(".seg button").forEach(x=>x.classList.toggle("on",x===b));render();});
+  document.querySelectorAll("#viewSeg button").forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll("#viewSeg button").forEach(x=>x.classList.toggle("on",x===b));render();});
+  document.querySelectorAll("#driftSeg button").forEach(b=>b.onclick=()=>{driftView=b.dataset.d;document.querySelectorAll("#driftSeg button").forEach(x=>x.classList.toggle("on",x===b));renderDrift();});
   dqExample(d.validation_example); render();});

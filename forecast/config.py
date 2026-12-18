@@ -37,6 +37,13 @@ class Config:
     candidates: tuple[str, ...] = ("seasonal_naive", "gbm_lags", "ets_simple", "ets_holt", "ets_holt_damped",
                                    "ets_hw_add", "ets_hw_mul")
     selection_metric: str = "mape"
+    drift_mape_ratio_warning: float = 1.5
+    drift_mape_ratio_alert: float = 2.0
+    drift_rmse_ratio_warning: float = 1.5
+    drift_rmse_ratio_alert: float = 2.0
+    drift_bias_warning: float = 0.10
+    drift_coverage_warning: float = 0.65
+    drift_coverage_alert: float = 0.50
 
 
 def load_config(path: str | Path = ROOT / "config.toml") -> Config:
@@ -48,8 +55,16 @@ def load_config(path: str | Path = ROOT / "config.toml") -> Config:
             m[k] = tuple(m[k])
     bt, sv, iv = raw.get("backtest", {}), raw.get("serving", {}), raw.get("intervals", {})
     sel = raw.get("selection", {})
+    dr = raw.get("drift", {})
     return Config(model=ModelConfig(**m), folds=bt.get("folds", 3), horizon=bt.get("horizon", 12),
                   max_horizon=sv.get("max_horizon", 24), interval_level=iv.get("level", 0.8),
                   interval_origins=iv.get("n_origins", 12),
                   candidates=tuple(sel.get("candidates", Config.candidates)),
-                  selection_metric=sel.get("metric", "mape"))
+                  selection_metric=sel.get("metric", "mape"),
+                  drift_mape_ratio_warning=dr.get("mape_ratio_warning", 1.5),
+                  drift_mape_ratio_alert=dr.get("mape_ratio_alert", 2.0),
+                  drift_rmse_ratio_warning=dr.get("rmse_ratio_warning", 1.5),
+                  drift_rmse_ratio_alert=dr.get("rmse_ratio_alert", 2.0),
+                  drift_bias_warning=dr.get("bias_warning", 0.10),
+                  drift_coverage_warning=dr.get("coverage_warning", 0.65),
+                  drift_coverage_alert=dr.get("coverage_alert", 0.50))

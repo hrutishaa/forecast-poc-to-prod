@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Forecast: PoC → Production · Live demo</title>
-<meta name="description" content="Seasonal-naive baseline vs gradient boosting vs Holt-Winters / ETS, with automatic model selection by backtest error and honest prediction intervals. A forecasting model taken from notebook to production.">
+<meta name="description" content="Seasonal-naive baseline vs gradient boosting vs Holt-Winters / ETS, with automatic model selection by backtest error, honest prediction intervals, and drift monitoring. A forecasting model taken from notebook to production.">
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head><body>
@@ -13,7 +13,7 @@
 <section class="controls">
   <label>Series<select id="series"></select></label>
   <label>Horizon: <b id="hval">12</b> months<input id="h" type="range" min="1" max="24" value="12"></label>
-  <div><div class="hint" style="margin-bottom:4px">View</div><div class="seg"><button data-v="backtest" class="on">Backtest vs actuals</button><button data-v="future">Future forecast</button></div></div>
+  <div><div class="hint" style="margin-bottom:4px">View</div><div class="seg" id="viewSeg"><button type="button" data-v="backtest" class="on">Backtest vs actuals</button><button type="button" data-v="future">Future forecast</button></div></div>
 </section>
 <p id="desc" class="desc"></p>
 <section id="kpis" class="kpis"></section>
@@ -26,6 +26,14 @@
 <section class="grid">
   <div class="card"><h3>Data checks before training</h3><div id="dq"></div></div>
   <div class="card"><h3>What a messy export looks like</h3><div id="dqx"></div></div>
+</section>
+<section class="card" id="driftCard">
+  <h3>Drift monitor <span class="hint">live errors vs the backtest this model was registered with</span></h3>
+  <div class="seg" id="driftSeg">
+    <button type="button" data-d="healthy" class="on">Healthy live window</button>
+    <button type="button" data-d="drifted">Regime shift</button>
+  </div>
+  <div id="drift"></div>
 </section>
 <section class="card"><h3>Call the production API</h3><pre id="curl" style="white-space:pre-wrap;margin:0"></pre></section>
 <footer>Production model version for this series: <code id="ver"></code>. Data is synthetic and seeded for reproducibility. MIT © 2026 Hrutishaa Nanduti</footer>

@@ -20,6 +20,7 @@ from forecast.data import SERIES, load_series  # noqa: E402
 from forecast.intervals import calibrate  # noqa: E402
 from forecast.models import build_model  # noqa: E402
 from forecast.selection import select_model  # noqa: E402
+from forecast.drift import Baseline, build_drift_scenarios  # noqa: E402
 from forecast.validation import validate_series  # noqa: E402
 
 
@@ -42,6 +43,33 @@ def messy_example(season_length: int) -> dict:
     after = validate_series(fixed, "retail_sales (gaps filled)", season_length=season_length).to_dict()
     return {"problems_injected": ["2021-05-01 row removed", "2023-02-01 value blanked",
                                   "2022-08-01 value x1.35"], "before": broken, "after_filling_gaps": after}
+
+
+def drift_block(entry: dict, winner: str, level: float, window: int = 12, series: str | None = None) -> dict:
+    """Real drift checks for the demo: the holdout window, then the same forecasts with a +30% level shift."""
+    preds = entry["holdout"][winner]
+    band = entry["holdout_band"][winner]
+    horizon = len(preds)
+    window = min(window, horizon)
+    start = len(entry["values"]) - horizon
+    rows = [{
+        "date": entry["dates"][start + i],
+        "actual": entry["values"][start + i],
+        "predicted": preds[i],
+        "lower": band["lower"][i],
+        "upper": band["upper"][i],
+    } for i in range(window)]
+    bt = entry["rolling_backtest"][winner]
+    baseline = Baseline(mape=bt["mape"], rmse=bt["rmse"], expected_coverage=level, series=series,
+                        model_version=entry["model_version"])
+    scenarios = build_drift_scenarios(rows, baseline, shift=1.30)
+    scenarios["model"] = winner
+    scenarios["labels"] = {
+        "healthy": (f"Real {window}-month window right after the training cutoff: the production model's "
+                    f"forecast and {level:.0%} band versus what actually happened."),
+        "drifted": "Same forecast and band, with actuals raised 30% (a level regime shift the backtest never saw).",
+    }
+    return scenarios
 
 
 def main(out: Path = ROOT / "docs" / "data.json") -> dict:
@@ -80,6 +108,7 @@ def main(out: Path = ROOT / "docs" / "data.json") -> dict:
             bt = backtest(y, make, cfg.horizon, cfg.folds)
             entry["rolling_backtest"][key] = {"mape": round(bt["mape"], 2), "smape": round(bt["smape"], 2),
                                               "rmse": round(bt["rmse"], 2)}
+        entry["drift"] = drift_block(entry, sel_full["winner"], cfg.interval_level, series=name)
         payload["series"][name] = entry
     out.write_text(json.dumps(payload, separators=(",", ":")))
     return payload
@@ -89,4 +118,7 @@ if __name__ == "__main__":
     p = main()
     print(f"wrote docs/data.json for {len(p['series'])} series")
     for name, s in p["series"].items():
-        print(f"  {name}: holdout pick={s['selection']['holdout']['winner']}, production pick={s['selection']['future']['winner']}")
+        d = s["drift"]
+        print(f"  {name}: holdout pick={s['selection']['holdout']['winner']}, "
+              f"production pick={s['selection']['future']['winner']}, "
+              f"drift {d['healthy']['status']} / {d['drifted']['status']}")
