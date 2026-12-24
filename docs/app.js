@@ -34,6 +34,9 @@ function dqExample(x){
 function render(){
   const s=D.series[$("series").value], h=+$("h").value; $("hval").textContent=h; document.querySelectorAll(".hh").forEach(e=>e.textContent=h);
   $("desc").textContent=s.description;
+  const unit=s.unit||"", src=s.source||"";
+  $("source").textContent=(unit?`Units: ${unit}. `:"")+(src?`Source: ${src}.`:"");
+  $("footSrc").textContent=src?`This series: ${src}${unit?` (${unit})`:""}. Synthetic series stay seeded for reproducibility.`:"Data is synthetic and seeded for reproducibility.";
   const sh=s.selection.holdout.winner, sf=s.selection.future.winner, sel=view==="backtest"?sh:sf;
   const c=s.cutoff_index, actual=s.values.slice(c+1,c+1+h);
   const res=D.models.map(k=>({k,mape:mape(actual,s.holdout[k].slice(0,h)),smape:smape(actual,s.holdout[k].slice(0,h)),rmse:rmse(actual,s.holdout[k].slice(0,h))}));
@@ -66,7 +69,8 @@ function render(){
   $("ver").textContent=s.model_version; dq(s.data_quality);
   if(window.Chart){Chart.defaults.color="#93a0bd";Chart.defaults.borderColor="#24304d"; if(chart) chart.destroy();
     chart=new Chart($("chart"),{type:"line",data:{labels,datasets:ds},options:{interaction:{mode:"index",intersect:false},spanGaps:false,
-      plugins:{legend:{labels:{filter:i=>!i.text.endsWith("(lower)")}}}}});}
+      plugins:{legend:{labels:{filter:i=>!i.text.endsWith("(lower)")}}},
+      scales:{y:{title:{display:!!unit,text:unit?`Value (${unit})`:"Value"}}}}});}
   $("curl").textContent=`docker build -t forecast . && docker run -p 8000:8000 forecast\n\ncurl localhost:8000/models/${$("series").value}      # backtest leaderboard\ncurl localhost:8000/data-quality/${$("series").value}  # validation report\n\ncurl -X POST localhost:8000/forecast -H 'Content-Type: application/json' \\\n  -d '{"series": "${$("series").value}", "horizon": ${h}, "model": "auto"}'`;
 }
 fetch("data.json").then(r=>r.json()).then(d=>{D=d;

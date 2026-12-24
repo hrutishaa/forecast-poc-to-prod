@@ -9,7 +9,11 @@ def test_export_demo_payload(tmp_path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     p = mod.main(tmp_path / "data.json")
+    assert set(p["series"]) == {"retail_sales", "ecommerce_orders", "energy_demand", "census_retail"}
     s = p["series"]["retail_sales"]
+    census = p["series"]["census_retail"]
+    assert census["unit"] == "$M" and "FRED RSXFSN" in census["source"]
+    assert census["dates"][0] == "2016-01-01" and len(census["values"]) == 131
     assert len(s["holdout"]["gbm_lags"]) == p["max_horizon"] == len(s["future_dates"])
     assert s["cutoff_index"] == len(s["values"]) - p["max_horizon"] - 1
     assert (tmp_path / "data.json").stat().st_size > 1000

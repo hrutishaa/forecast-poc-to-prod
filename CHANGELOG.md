@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.6.0] - 2026-12-24
+### Added
+- Real public dataset `census_retail`: US Census Bureau Advance Retail Sales (Retail Trade, not
+  seasonally adjusted, millions of USD), monthly 2016-01-01 through 2026-11-01, from FRED series
+  RSXFSN. Bundled at `forecast/datasets/census_retail_sales.csv` so `pip install`, pytest,
+  `python -m forecast.train`, `scripts/export_demo.py` and Docker all work offline.
+- `scripts/fetch_census_retail.py`: stdlib-only refresh from
+  `https://fred.stlouisfed.org/graph/fredgraph.csv?id=RSXFSN`. Filters to `>= 2016-01-01`,
+  rejects missing months and NaNs, and writes the CSV with source attribution.
+- `load_series("census_retail")` returns the full bundled series (`DatetimeIndex` freq `MS`).
+  Optional `start` / `n_months` slice a contiguous window and raise on out-of-range or
+  non-month-start dates. The three synthetic series keep their previous defaults and values.
+- Live demo shows units (`$M`) and source attribution (US Census Bureau via FRED RSXFSN).
+- 21 new tests (84 total), including Census load/slice edge cases, fetch-script validation,
+  training, and API coverage.
+### Results (observed on this dataset)
+- Validation passes with 5 outlier warnings: 2020-03-01 = 421156 vs ~457730 expected,
+  **2020-04-01 = 373011 vs ~455333 expected** (COVID retail shock, robust z −15.4),
+  2020-05-01 = 457486 vs ~481351, 2021-02-01 = 431997 vs ~472478, 2024-02-01 = 534513 vs ~509661.
+- Auto-selected **Holt-Winters multiplicative** (`ets_hw_mul-4531438972`), backtest MAPE **1.95%**
+  vs seasonal-naive 3.18% (−39%). Full leaderboard: HW additive 2.16%, GBM 2.83%,
+  seasonal naive 3.18%, Holt 4.48%, damped Holt 5.03%, SES 5.44%.
+- Demo 12-month holdout (cutoff 2024-11-01): selection on the training window picked
+  Holt-Winters additive; its 80% band covered **12/12** holdout months. Production selection on
+  the full history ships multiplicative.
+
 ## [0.5.0] - 2026-12-09
 ### Added
 - `forecast/validation.py`: data validation on load. Hard errors (all listed at once, with dates) for missing months,
