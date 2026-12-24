@@ -8,13 +8,30 @@
 Most forecasting projects stop at a notebook with a nice chart. This repo goes further: it takes that notebook to something you can deploy, with
 **a baseline you have to beat → leak-free features → rolling backtests → automatic model selection → prediction intervals → versioned config → model registry → FastAPI `/forecast` → Docker → CI**.
 
-| Series (monthly, 96 pts) | Seasonal-naive MAPE | GBM + lags MAPE | Holt-Winters add. MAPE | Holt-Winters mult. MAPE | Auto-selected | Error reduction vs baseline |
+| Series | Seasonal-naive MAPE | GBM + lags MAPE | Holt-Winters add. MAPE | Holt-Winters mult. MAPE | Auto-selected | Error reduction vs baseline |
 |---|---|---|---|---|---|---|
-| retail_sales | 4.61% | 1.34% | 0.94% | **0.91%** | Holt-Winters multiplicative | −80% |
-| ecommerce_orders | 13.16% | 8.73% | 4.54% | **4.19%** | Holt-Winters multiplicative | −68% |
-| energy_demand | 1.95% | 1.94% | **1.54%** | 1.55% | Holt-Winters additive | −21% |
+| retail_sales (synthetic, 96 pts) | 4.61% | 1.34% | 0.94% | **0.91%** | Holt-Winters multiplicative | −80% |
+| ecommerce_orders (synthetic, 96 pts) | 13.16% | 8.73% | 4.54% | **4.19%** | Holt-Winters multiplicative | −68% |
+| energy_demand (synthetic, 96 pts) | 1.95% | 1.94% | **1.54%** | 1.55% | Holt-Winters additive | −21% |
+| census_retail (US Census / FRED RSXFSN, 131 pts, $M) | 3.18% | 2.83% | 2.16% | **1.95%** | Holt-Winters multiplicative | −39% |
 
 *3-fold rolling-origin backtest, 12-month horizon. These numbers are recomputed in CI.*
+
+### Real public dataset (v0.6)
+
+`census_retail` is official US Census Bureau Monthly Retail Trade Survey data: Advance Retail Sales, Retail Trade, not seasonally adjusted, millions of USD. It is vendored from FRED series [RSXFSN](https://fred.stlouisfed.org/series/RSXFSN) (monthly 2016-01-01 through 2026-11-01) and loaded through the same `load_series` interface as the synthetic series:
+
+```python
+from forecast.data import load_series
+y = load_series("census_retail")                 # full bundled history, 131 months
+y = load_series("census_retail", start="2018-01-01", n_months=96)  # optional slice
+```
+
+The CSV lives in `forecast/datasets/` and is package data, so install, tests, training, the demo export and Docker all work offline. Refresh it with `python scripts/fetch_census_retail.py`.
+
+On this real series, validation reports **5 outlier warnings** and no hard errors. The April 2020 COVID shock is the largest: `2020-04-01 = 373011 vs ~455333 expected` (robust z −15.4). The other flags are 2020-03, 2020-05, 2021-02 and 2024-02. Training still runs; the warnings are stored in the registry and shown in the demo.
+
+Production selection ships Holt-Winters multiplicative (backtest MAPE 1.95% vs 3.18% for seasonal naive). On the demo's 12-month holdout after 2024-11-01, selection using only the training window picked additive Holt-Winters, whose 80% band covered **12/12** months. Multiplicative scored 1.32% MAPE on those same 12 months vs 1.71% for additive: another reminder that a close backtest ranking on one window is not the last word.
 
 ### Data validation on load (v0.5)
 
@@ -29,9 +46,10 @@ Bad input is the most common way a forecast goes wrong in production, and it usu
 | Outliers: modified z-score > 3.5 after removing trend + seasonality (log scale for positive data) | warning, with the value and what was expected |
 
 ```bash
-python -m forecast.validation                                                # the built-in series: all pass, 0 outliers
+python -m forecast.validation                                                # synthetic series: all pass, 0 outliers; census_retail: 5 outlier warnings
 python -m forecast.validation --csv sales.csv --date-col month --value-col revenue   # your own file, exit code 1 on errors
 curl localhost:8000/data-quality/retail_sales                                # same report from the API
+curl localhost:8000/data-quality/census_retail                               # real Census series, including the April 2020 shock
 ```
 
 On a messy copy of retail sales (one month dropped, one value blanked, one month ×1.35) it reports `1 missing month(s): 2021-05-01` and `1 missing value(s) (NaN) on: 2023-02-01`; after filling the gaps it trains and still flags `2022-08-01 = 698.72 vs ~525.09 expected` for a person to look at. Seasonal peaks like retail's December jump are not flagged. The report is saved next to each model in the registry, and the live demo shows it.
@@ -154,9 +172,10 @@ flowchart LR
 git clone https://github.com/hrutishaa/forecast-poc-to-prod && cd forecast-poc-to-prod
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest                                                  # 50 tests
+pytest                                                  # 84 tests
 python -m forecast.selection                            # print the backtest leaderboard per series
 python -m forecast.train                                # select + backtest + register all series
+python scripts/fetch_census_retail.py                   # optional: refresh the bundled Census CSV from FRED
 python -m forecast.train --model gbm_lags               # or pin one model instead of "auto"
 uvicorn forecast.api:app --reload                       # http://localhost:8000/docs
 ```
@@ -164,6 +183,8 @@ uvicorn forecast.api:app --reload                       # http://localhost:8000/
 ```bash
 curl -X POST localhost:8000/forecast -H 'Content-Type: application/json' \
   -d '{"series": "retail_sales", "horizon": 12}'                    # model defaults to "auto"
+curl -X POST localhost:8000/forecast -H 'Content-Type: application/json' \
+  -d '{"series": "census_retail", "horizon": 12}'                   # real US Census retail sales ($M)
 curl localhost:8000/models/retail_sales                             # selection leaderboard
 ```
 
@@ -186,14 +207,15 @@ docker build -t forecast . && docker run -p 8000:8000 forecast
 
 ```
 forecast/      config, data, features, models, ets, backtest, selection, intervals, registry, train, api
-tests/         50 pytest tests (leakage, metrics, models, ETS, selection, intervals, registry, API, demo export)
+forecast/datasets/  bundled census_retail_sales.csv (US Census / FRED RSXFSN)
+tests/         84 pytest tests (leakage, metrics, models, ETS, selection, intervals, registry, API, demo export, Census dataset)
 notebooks/     the original PoC notebook (the "before" picture)
-scripts/       export_demo.py → docs/data.json
+scripts/       export_demo.py → docs/data.json; fetch_census_retail.py refreshes the Census CSV
 docs/          static live demo (GitHub Pages)
 config.toml    the one place to change model hyperparameters
 ```
 
-The sample data is synthetic: seeded trend, seasonality and noise, so every result can be reproduced. To use real data, replace `load_series` with a warehouse query.
+Three sample series are synthetic: seeded trend, seasonality and noise, so every result can be reproduced. `census_retail` is real US Census Bureau data served through the same `load_series` interface. To use your own warehouse table, replace the body of `load_series`.
 
 See [ROADMAP.md](ROADMAP.md) for what's next and [CHANGELOG.md](CHANGELOG.md) for what changed.
 

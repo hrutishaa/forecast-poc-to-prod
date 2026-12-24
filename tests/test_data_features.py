@@ -10,7 +10,8 @@ from forecast.features import make_features
 def test_series_are_reproducible_monthly_and_positive(name):
     a, b = load_series(name), load_series(name)
     pd.testing.assert_series_equal(a, b)
-    assert len(a) == 96 and a.index.freqstr == "MS" and (a > 0).all()
+    expected = 131 if name == "census_retail" else 96
+    assert len(a) == expected and a.index.freqstr == "MS" and (a > 0).all()
 
 
 def test_unknown_series_raises():

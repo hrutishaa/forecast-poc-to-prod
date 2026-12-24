@@ -17,10 +17,18 @@ def monthly(n=48, start="2020-01-01", seed=0):
     return pd.Series(y, index=pd.date_range(start, periods=n, freq="MS"), name="demo")
 
 
-@pytest.mark.parametrize("name", sorted(SERIES))
+@pytest.mark.parametrize("name", ["ecommerce_orders", "energy_demand", "retail_sales"])
 def test_builtin_series_are_clean(name):
     rep = check_series(load_series(name), name)
     assert rep.ok and rep.errors == [] and rep.outliers == [] and rep.n_points == 96
+
+
+def test_census_retail_passes_hard_checks():
+    y = load_series("census_retail")
+    rep = check_series(y, "census_retail")
+    assert rep.ok and rep.errors == [] and rep.n_points == len(y) == 131
+    assert rep.start == "2016-01-01" and y.index.freqstr == "MS"
+    assert any(o["date"] == "2020-04-01" for o in rep.outliers)
 
 
 def test_missing_months_are_listed_by_date():

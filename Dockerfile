@@ -3,7 +3,8 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY pyproject.toml README.md config.toml ./
 COPY forecast ./forecast
-RUN pip install --no-cache-dir . && python -m forecast.train
+# forecast/datasets/census_retail_sales.csv is package data, so pip install ships it offline.
+RUN pip install --no-cache-dir . && python -c "from forecast.data import load_series; load_series('census_retail')" && python -m forecast.train
 RUN useradd --create-home appuser && chown -R appuser /app
 USER appuser
 EXPOSE 8000

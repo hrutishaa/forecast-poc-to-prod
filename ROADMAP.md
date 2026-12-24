@@ -25,8 +25,10 @@
 - [x] Robust outlier scan (modified z-score after removing trend + seasonality, log scale for positive series) reported as warnings
 - [x] Report stored in the registry, `GET /data-quality/{series}`, CSV CLI, and a "messy export" panel in the live demo
 
+## v0.6: Real public dataset ✅
+- [x] Real public dataset (e.g. US Census retail sales) behind the same `load_series` interface
+
 ## Next
-- [ ] Real public dataset (e.g. US Census retail sales) behind the same `load_series` interface
 - [ ] Drift monitoring: compare live errors with backtest errors and alert when they diverge
 - [ ] Scheduled retraining workflow that opens a PR when a new version beats the current one
 - [ ] MLflow tracking as an optional registry backend

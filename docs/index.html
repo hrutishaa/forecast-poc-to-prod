@@ -16,6 +16,7 @@
   <div><div class="hint" style="margin-bottom:4px">View</div><div class="seg"><button data-v="backtest" class="on">Backtest vs actuals</button><button data-v="future">Future forecast</button></div></div>
 </section>
 <p id="desc" class="desc"></p>
+<p id="source" class="hint" style="margin:-4px 0 10px"></p>
 <section id="kpis" class="kpis"></section>
 <section class="card"><h3 id="chartTitle"></h3><canvas id="chart" height="110"></canvas>
   <p class="hint" style="margin:8px 0 0">★ = the model auto-selected by lowest rolling-backtest MAPE (in the backtest view, selection uses only data before the cutoff). Shaded band = its 80% prediction interval (split conformal: built from the model's real past errors at each step ahead). Coverage shows how many actuals landed inside it. Click legend items to show the other candidates.</p></section>
@@ -28,6 +29,6 @@
   <div class="card"><h3>What a messy export looks like</h3><div id="dqx"></div></div>
 </section>
 <section class="card"><h3>Call the production API</h3><pre id="curl" style="white-space:pre-wrap;margin:0"></pre></section>
-<footer>Production model version for this series: <code id="ver"></code>. Data is synthetic and seeded for reproducibility. MIT © 2026 Hrutishaa Nanduti</footer>
+<footer>Production model version for this series: <code id="ver"></code>. <span id="footSrc">Three series are synthetic and seeded for reproducibility; census retail is real US Census Bureau data via FRED RSXFSN.</span> MIT © 2026 Hrutishaa Nanduti</footer>
 <script src="app.js"></script>
 </body></html>

@@ -10,7 +10,8 @@ def test_health():
 
 
 def test_series_listing():
-    assert "retail_sales" in client.get("/series").json()
+    body = client.get("/series").json()
+    assert "retail_sales" in body and "census_retail" in body
 
 
 def test_forecast_happy_path():

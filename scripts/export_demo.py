@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 from forecast.backtest import backtest  # noqa: E402
 from forecast.config import load_config  # noqa: E402
-from forecast.data import SERIES, load_series  # noqa: E402
+from forecast.data import SERIES, SERIES_SOURCES, SERIES_UNITS, load_series  # noqa: E402
 from forecast.intervals import calibrate  # noqa: E402
 from forecast.models import build_model  # noqa: E402
 from forecast.selection import select_model  # noqa: E402
@@ -59,7 +59,8 @@ def main(out: Path = ROOT / "docs" / "data.json") -> dict:
         # unseen months) and on the full history (what production ships for the future view).
         sel_train, sel_full = select_model(train, cfg), select_model(y, cfg)
         win_full = models[sel_full["winner"]]
-        entry = {"description": desc, "dates": [str(d.date()) for d in y.index], "values": r(y.values),
+        entry = {"description": desc, "unit": SERIES_UNITS[name], "source": SERIES_SOURCES[name],
+                 "dates": [str(d.date()) for d in y.index], "values": r(y.values),
                  "cutoff_index": len(train) - 1, "holdout": {}, "future": {}, "future_dates": None, "rolling_backtest": {},
                  "holdout_band": {}, "future_band": {},
                  "selection": {"holdout": {"winner": sel_train["winner"], "leaderboard": _board(sel_train)},
