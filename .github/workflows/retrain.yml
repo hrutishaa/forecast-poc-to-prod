@@ -1,0 +1,48 @@
+name: Retrain
+on:
+  schedule:
+    - cron: "0 6 1 * *"   # 06:00 UTC on the 1st of each month
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: pytest -v
+      - name: Champion/challenger retrain
+        id: retrain
+        run: |
+          set +e
+          python -m forecast.retrain --report retrain-report.md
+          code=$?
+          set -e
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" -eq 2 ]; then
+            echo "retrain failed"
+            exit 2
+          fi
+          if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then
+            echo "unexpected retrain exit code $code"
+            exit 2
+          fi
+      - name: Refresh demo champion/challenger panel
+        if: steps.retrain.outputs.exit_code == '1'
+        run: python scripts/export_retrain.py
+      - name: Open promotion PR
+        if: steps.retrain.outputs.exit_code == '1'
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03  # v8.1.4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "chore: promote retrained models that beat the champion"
+          title: "Promote retrained models that beat the current champion"
+          body-path: retrain-report.md
+          branch: retrain/champion-promotion
+          delete-branch: true

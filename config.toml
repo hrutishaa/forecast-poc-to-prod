@@ -26,3 +26,9 @@ n_origins = 12               # past cut-offs used to measure real forecast error
 # Used when [model] name = "auto": every candidate gets the same rolling backtest, lowest error ships.
 candidates = ["seasonal_naive", "gbm_lags", "ets_simple", "ets_holt", "ets_holt_damped", "ets_hw_add", "ets_hw_mul"]
 metric = "mape"              # "mape", "smape" or "rmse"
+
+[retrain]
+# Champion/challenger gate. MAPE is compared on the same rolling-origin folds.
+min_relative_improvement = 0.02  # challenger must cut champion MAPE by at least 2% relative
+min_coverage = 0.50              # interval coverage must stay at or above this (collapse guard)
+max_coverage_drop = 0.15         # challenger coverage may not fall more than 15 points vs the champion

@@ -25,3 +25,8 @@ ul.dq li::before{position:absolute;left:0}
 ul.dq li.pass::before{content:"✓";color:#2ecc8f}
 ul.dq li.fail::before{content:"✗";color:#ff6b8b}
 ul.dq li.warn::before{content:"!";color:#ffb35b;font-weight:700}
+.retrain-block{margin:12px 0 4px}.retrain-block h4{margin:0 0 4px;font-size:14px}
+.decision{font-size:12px;padding:2px 8px;border-radius:10px;font-weight:700}
+.decision.promote{background:#143526;color:#2ecc8f}
+.decision.keep_champion{background:#3a2f12;color:#ffcf6b}
+.decision.no_champion{background:#1b2547;color:#5b8cff}
