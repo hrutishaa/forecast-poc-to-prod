@@ -1,0 +1,14 @@
+{
+  "ecommerce_orders": {
+    "model": "ets_hw_mul",
+    "version": "ets_hw_mul-4531438972"
+  },
+  "energy_demand": {
+    "model": "ets_hw_add",
+    "version": "ets_hw_add-705b00b4ca"
+  },
+  "retail_sales": {
+    "model": "ets_hw_mul",
+    "version": "ets_hw_mul-4531438972"
+  }
+}

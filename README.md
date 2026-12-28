@@ -36,6 +36,25 @@ curl localhost:8000/data-quality/retail_sales                                # s
 
 On a messy copy of retail sales (one month dropped, one value blanked, one month ×1.35) it reports `1 missing month(s): 2021-05-01` and `1 missing value(s) (NaN) on: 2023-02-01`; after filling the gaps it trains and still flags `2022-08-01 = 698.72 vs ~525.09 expected` for a person to look at. Seasonal peaks like retail's December jump are not flagged. The report is saved next to each model in the registry, and the live demo shows it.
 
+### Champion vs challenger retraining (v0.7)
+
+A new fit is not automatically a better model. `forecast/retrain.py` retrains every series with the current config, scores the challenger and the registered champion on the **same rolling-origin backtest**, and promotes only when all of these hold:
+
+| Guard | Default |
+|---|---|
+| Relative MAPE improvement vs champion | at least 2% |
+| Challenger still beats seasonal naive | required |
+| Interval coverage | at least 50%, and not more than 15 points below the champion |
+
+```bash
+python -m forecast.retrain --dry-run --report retrain-report.md   # exit 0 = keep champion, 1 = promotion proposed, 2 = error
+python -m forecast.retrain                                       # writes the champion pointer only when promoting
+```
+
+On the current synthetic series a retrain with unchanged config keeps every champion (retail MAPE stays 0.91%, coverage 100%). If the champion were last generation's GBM, the same gate promotes Holt-Winters: retail 1.34% → 0.91%, e-commerce 8.73% → 4.19%, energy 1.94% → 1.54%. The live demo shows both comparisons.
+
+`.github/workflows/retrain.yml` runs on the 1st of each month and on `workflow_dispatch`. It runs the tests, retrains, and opens a pull request with the Markdown report when a promotion is proposed. For that PR to be created, enable **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**. The workflow uses the built-in `GITHUB_TOKEN` (`contents: write`, `pull-requests: write`).
+
 ### Damped trend + multiplicative Holt-Winters (v0.4)
 
 Two more exponential-smoothing candidates, still written from scratch in `forecast/ets.py` on the same recursion:
@@ -132,11 +151,15 @@ flowchart LR
       CFG[config.toml] -->|version = hash of config| T[train.py]
       S --> T --> R[(registry<br/>artifacts/series/version<br/>+ leaderboard)]
       I --> T
+      T --> RT[retrain.py<br/>champion vs challenger]
+      RT -->|promote only| R
     end
     R --> API[FastAPI<br/>POST /forecast]
     API --> DK[Docker image]
     T --> EX[scripts/export_demo.py] --> GP[GitHub Pages<br/>live demo]
+    RT --> RX[scripts/export_retrain.py] --> GP
     CI[GitHub Actions] -.tests, train, export, docker smoke test.-> PKG
+    SCH[monthly retrain workflow] -.PR if a challenger wins.-> RT
 ```
 
 ### Design decisions
@@ -146,6 +169,7 @@ flowchart LR
 - **Trees can't extrapolate trends,** so the GBM learns *first differences* and the predictions are added back up to levels.
 - **Intervals from real errors.** Bands come from out-of-sample errors per step ahead (split conformal), are stored with the model in the registry, and refuse to claim a level the calibration data can't support (e.g. 95% from 10 errors raises an error).
 - **Versioning by config hash.** `ets_hw_mul-4531438972` means "this exact config". Retraining with the same config overwrites the same version, and any config change creates a new version alongside the old one, which makes rollback easy.
+- **Promote only a clear win.** A scheduled retrain scores champion and challenger on the same folds. A 2% relative MAPE margin, the seasonal-naive gate, and a coverage floor keep noise and a collapsed interval from replacing the production model.
 - **Free, instant demo.** The static page reads results that the pipeline precomputed (`docs/data.json`), so there are no servers or keys to keep running.
 
 ## Quickstart
@@ -154,10 +178,11 @@ flowchart LR
 git clone https://github.com/hrutishaa/forecast-poc-to-prod && cd forecast-poc-to-prod
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest                                                  # 50 tests
+pytest                                                  # 81 tests
 python -m forecast.selection                            # print the backtest leaderboard per series
 python -m forecast.train                                # select + backtest + register all series
 python -m forecast.train --model gbm_lags               # or pin one model instead of "auto"
+python -m forecast.retrain --dry-run                    # champion vs challenger, no registry writes
 uvicorn forecast.api:app --reload                       # http://localhost:8000/docs
 ```
 
@@ -185,12 +210,13 @@ docker build -t forecast . && docker run -p 8000:8000 forecast
 ## Project layout
 
 ```
-forecast/      config, data, features, models, ets, backtest, selection, intervals, registry, train, api
-tests/         50 pytest tests (leakage, metrics, models, ETS, selection, intervals, registry, API, demo export)
+forecast/      config, data, features, models, ets, backtest, selection, intervals, registry, train, retrain, api
+tests/         81 pytest tests (leakage, metrics, models, ETS, selection, intervals, registry, API, demo export, retrain)
 notebooks/     the original PoC notebook (the "before" picture)
-scripts/       export_demo.py → docs/data.json
+scripts/       export_demo.py → docs/data.json; export_retrain.py → docs/retrain.json
 docs/          static live demo (GitHub Pages)
-config.toml    the one place to change model hyperparameters
+config.toml    the one place to change model hyperparameters and retrain guards
+champions.json production champion version per series
 ```
 
 The sample data is synthetic: seeded trend, seasonality and noise, so every result can be reproduced. To use real data, replace `load_series` with a warehouse query.

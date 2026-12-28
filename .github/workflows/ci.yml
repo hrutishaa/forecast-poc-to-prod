@@ -23,6 +23,8 @@ jobs:
         run: python -m forecast.train
       - name: Rebuild live-demo data
         run: python scripts/export_demo.py
+      - name: Rebuild champion/challenger demo data
+        run: python scripts/export_retrain.py
   docker:
     runs-on: ubuntu-latest
     needs: test

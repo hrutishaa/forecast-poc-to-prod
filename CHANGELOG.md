@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.7.0] - 2026-12-28
+### Added
+- `forecast/retrain.py`: champion/challenger retraining. Retrains every series with the current
+  config, scores the challenger and the registered champion on the same rolling-origin backtest,
+  and promotes only when MAPE improves by at least 2% relative, the challenger still beats
+  seasonal naive, and interval coverage stays above 50% without dropping more than 15 points
+  versus the champion. Thresholds live in `config.toml` `[retrain]`.
+- Registry champion pointer (`CHAMPION`, with `LATEST` as fallback). The pointer moves only on
+  promotion. Production champions are also recorded in `champions.json` so a scheduled job can
+  compare without committed pickles.
+- CLI: `python -m forecast.retrain [--dry-run] [--report path]`. Exit code 0 = no change,
+  1 = promotion proposed, 2 = error.
+- `.github/workflows/retrain.yml`: monthly cron and `workflow_dispatch`. Runs tests, retrains,
+  and opens a PR with the Markdown report when a promotion happens. Needs the repo setting
+  "Allow GitHub Actions to create and approve pull requests".
+- Live demo: a Champion vs challenger panel fed by `scripts/export_retrain.py` → `docs/retrain.json`.
+  Current production keeps the champion (same MAPE). Against last generation's GBM the gate promotes
+  (retail 1.34% → 0.91%, e-commerce 8.73% → 4.19%, energy 1.94% → 1.54%).
+- 18 new tests (81 total).
+
 ## [0.5.0] - 2026-12-09
 ### Added
 - `forecast/validation.py`: data validation on load. Hard errors (all listed at once, with dates) for missing months,
