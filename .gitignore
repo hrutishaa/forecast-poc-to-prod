@@ -11,3 +11,5 @@ build/
 .ipynb_checkpoints/
 artifacts/*
 !artifacts/.gitkeep
+mlruns/
+mlflow.db

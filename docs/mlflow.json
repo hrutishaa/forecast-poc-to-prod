@@ -1,0 +1,51 @@
+{
+  "experiment": "forecast-poc-to-prod",
+  "tracking": "local ./mlruns file store",
+  "runs": [
+    {
+      "run_name": "ecommerce_orders/ets_hw_mul-4531438972",
+      "series": "ecommerce_orders",
+      "model_name": "ets_hw_mul",
+      "version": "ets_hw_mul-4531438972",
+      "config_hash": "4531438972",
+      "horizon": 12,
+      "champion": true,
+      "beats_baseline": true,
+      "backtest_mape": 4.1908,
+      "backtest_smape": 4.2001,
+      "backtest_rmse": 141.5594,
+      "baseline_mape": 13.162,
+      "interval_coverage": 0.8333
+    },
+    {
+      "run_name": "energy_demand/ets_hw_add-705b00b4ca",
+      "series": "energy_demand",
+      "model_name": "ets_hw_add",
+      "version": "ets_hw_add-705b00b4ca",
+      "config_hash": "705b00b4ca",
+      "horizon": 12,
+      "champion": true,
+      "beats_baseline": true,
+      "backtest_mape": 1.5425,
+      "backtest_smape": 1.5424,
+      "backtest_rmse": 9.7413,
+      "baseline_mape": 1.9469,
+      "interval_coverage": 1.0
+    },
+    {
+      "run_name": "retail_sales/ets_hw_mul-4531438972",
+      "series": "retail_sales",
+      "model_name": "ets_hw_mul",
+      "version": "ets_hw_mul-4531438972",
+      "config_hash": "4531438972",
+      "horizon": 12,
+      "champion": true,
+      "beats_baseline": true,
+      "backtest_mape": 0.9141,
+      "backtest_smape": 0.9126,
+      "backtest_rmse": 6.6549,
+      "baseline_mape": 4.6145,
+      "interval_coverage": 1.0
+    }
+  ]
+}

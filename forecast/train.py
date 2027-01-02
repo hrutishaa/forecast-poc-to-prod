@@ -9,10 +9,21 @@ from . import registry
 from .backtest import backtest
 from .config import load_config
 from .data import SERIES, load_series
-from .intervals import calibrate
+from .intervals import calibrate, coverage
 from .models import CANDIDATES, build_model
+from .registry_backends import backend_name, save_registered
 from .selection import select_model
 from .validation import check_series
+
+
+def holdout_interval_coverage(y, mc, cfg) -> float:
+    """Share of the last `horizon` months that fell inside an 80% band calibrated on earlier data only."""
+    H = cfg.horizon
+    train, test = y.iloc[:-H], y.iloc[-H:]
+    pred = build_model(mc).fit(train).predict(H)
+    calib = calibrate(train, lambda: build_model(mc), H, cfg.interval_level, cfg.interval_origins)
+    band = calib.apply(pred)
+    return coverage(test, band["lower"], band["upper"])
 
 
 def resolve_model(y, cfg, model: str | None = None):
@@ -38,7 +49,9 @@ def train(series: str, cfg=None, root=registry.ARTIFACTS, model: str | None = No
     fitted = build_model(mc).fit(y)
     version = f"{mc.name}-{mc.version_hash()}"
     calib = calibrate(y, lambda: build_model(mc), cfg.max_horizon, cfg.interval_level, cfg.interval_origins)
-    registry.save(fitted, series, version, metrics, root, intervals=calib.to_dict())
+    if backend_name() == "mlflow":
+        metrics["interval_coverage"] = holdout_interval_coverage(y, mc, cfg)
+    save_registered(fitted, series, version, metrics, root, intervals=calib.to_dict(), horizon=cfg.horizon)
     return {"series": series, "model_name": mc.name, "version": version, **metrics, "intervals": calib.to_dict()}
 
 

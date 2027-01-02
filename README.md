@@ -16,6 +16,21 @@ Most forecasting projects stop at a notebook with a nice chart. This repo goes f
 
 *3-fold rolling-origin backtest, 12-month horizon. These numbers are recomputed in CI.*
 
+### Experiment tracking with MLflow (v0.8)
+
+The file registry is still the default. MLflow is optional: the core install, tests and Docker image do not need it.
+
+```bash
+pip install -e ".[mlflow]"
+FORECAST_REGISTRY=mlflow python -m forecast.train          # logs params, backtest metrics, coverage, artifacts
+FORECAST_REGISTRY=mlflow uvicorn forecast.api:app --port 8000   # /forecast loads the MLflow champion
+python -m forecast.train                                  # file registry, if you want both histories
+python -m forecast.mlflow_export                          # copy artifacts/ into MLflow runs
+mlflow ui --backend-store-uri ./mlruns                    # http://localhost:5000
+```
+
+Each run stores the model name, config hash and horizon, the backtest MAPE/sMAPE/RMSE, the 12-month holdout interval coverage, and the leaderboard JSON. `MLFLOW_TRACKING_URI` defaults to `./mlruns`. MLflow 3 treats that file store as maintenance-mode; this project opts in so a local demo still needs no database. Point the URI at `sqlite:///mlflow.db` if you prefer the database backend.
+
 ### Data validation on load (v0.5)
 
 Bad input is the most common way a forecast goes wrong in production, and it usually fails silently: a month missing from an export just shifts every lag feature by one. So training now checks the data first and **stops with a clear, dated error** instead of fitting on it:
@@ -130,7 +145,7 @@ flowchart LR
       B --> S[selection.py<br/>lowest backtest error wins]
       M --> I[intervals.py<br/>split conformal 80% bands]
       CFG[config.toml] -->|version = hash of config| T[train.py]
-      S --> T --> R[(registry<br/>artifacts/series/version<br/>+ leaderboard)]
+      S --> T --> R[(registry<br/>file artifacts/ or optional MLflow)]
       I --> T
     end
     R --> API[FastAPI<br/>POST /forecast]
@@ -154,7 +169,7 @@ flowchart LR
 git clone https://github.com/hrutishaa/forecast-poc-to-prod && cd forecast-poc-to-prod
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest                                                  # 50 tests
+pytest                                                  # 68 tests; 4 more run when the mlflow extra is installed
 python -m forecast.selection                            # print the backtest leaderboard per series
 python -m forecast.train                                # select + backtest + register all series
 python -m forecast.train --model gbm_lags               # or pin one model instead of "auto"
@@ -186,11 +201,12 @@ docker build -t forecast . && docker run -p 8000:8000 forecast
 
 ```
 forecast/      config, data, features, models, ets, backtest, selection, intervals, registry, train, api
-tests/         50 pytest tests (leakage, metrics, models, ETS, selection, intervals, registry, API, demo export)
+               optional: registry_backends, mlflow_registry, mlflow_export
+tests/         pytest tests (leakage, metrics, models, ETS, selection, intervals, registry, API, demo export, MLflow)
 notebooks/     the original PoC notebook (the "before" picture)
-scripts/       export_demo.py → docs/data.json
+scripts/       export_demo.py → docs/data.json; export_mlflow_demo.py → docs/mlflow.json
 docs/          static live demo (GitHub Pages)
-config.toml    the one place to change model hyperparameters
+config.toml    the one place to change model hyperparameters and the registry backend
 ```
 
 The sample data is synthetic: seeded trend, seasonality and noise, so every result can be reproduced. To use real data, replace `load_series` with a warehouse query.
