@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.8.0] - 2027-01-02
+### Added
+- Optional MLflow registry backend. The file registry under `artifacts/` is still the default.
+  Install the extra with `pip install '.[mlflow]'` (or `requirements-mlflow.txt`), then set
+  `FORECAST_REGISTRY=mlflow`. Tracking defaults to a local `./mlruns` store
+  (`MLFLOW_TRACKING_URI` overrides it).
+- On train, the MLflow backend logs model name, config hash and horizon, backtest MAPE/sMAPE/RMSE,
+  12-month holdout interval coverage, tags, the pickled model, `meta.json` and the selection
+  leaderboard. `/forecast` loads the champion from whichever backend is selected.
+- `python -m forecast.mlflow_export` copies an existing file registry into MLflow so past versions
+  show up in `mlflow ui`.
+- Live demo: an Experiment tracking table built from real logged runs (`docs/mlflow.json`).
+- CI job that installs the mlflow extra and runs the MLflow tests. Those tests skip cleanly when
+  mlflow is not installed.
+
 ## [0.5.0] - 2026-12-09
 ### Added
 - `forecast/validation.py`: data validation on load. Hard errors (all listed at once, with dates) for missing months,

@@ -25,9 +25,14 @@
 - [x] Robust outlier scan (modified z-score after removing trend + seasonality, log scale for positive series) reported as warnings
 - [x] Report stored in the registry, `GET /data-quality/{series}`, CSV CLI, and a "messy export" panel in the live demo
 
+## v0.8: Optional MLflow registry backend ✅
+- [x] File registry stays the default; MLflow is an optional extra (`pip install '.[mlflow]'`)
+- [x] `FORECAST_REGISTRY=mlflow` logs params, backtest metrics, interval coverage, tags and artifacts; `/forecast` loads the champion from either backend
+- [x] `python -m forecast.mlflow_export` copies an existing file registry into MLflow runs
+- [x] Live demo shows a precomputed table of logged runs
+
 ## Next
 - [ ] Real public dataset (e.g. US Census retail sales) behind the same `load_series` interface
 - [ ] Drift monitoring: compare live errors with backtest errors and alert when they diverge
 - [ ] Scheduled retraining workflow that opens a PR when a new version beats the current one
-- [ ] MLflow tracking as an optional registry backend
 - [ ] Deploy the API to a free tier (Render/Fly) and link it from the demo

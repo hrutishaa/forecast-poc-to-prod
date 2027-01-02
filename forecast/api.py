@@ -8,8 +8,9 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from . import __version__, registry
+from . import __version__
 from .config import load_config
+from .registry_backends import load_registered
 from .data import SERIES, load_series
 from .intervals import Calibration, calibrate
 from .models import build_model
@@ -59,7 +60,7 @@ def get_model(series: str, model: str = "auto"):
     (dev mode) or for an explicitly requested model, fit from config and calibrate on the fly."""
     if model == "auto":
         try:
-            fitted, meta = registry.load_latest(series)
+            fitted, meta = load_registered(series)
             mc = replace(CFG.model, name=meta["version"].rsplit("-", 1)[0])
             calib = Calibration.from_dict(meta["intervals"]) if "intervals" in meta else _calibrate(series, mc)
             return fitted, mc.name, meta["version"], calib
@@ -73,7 +74,7 @@ def get_model(series: str, model: str = "auto"):
 @lru_cache(maxsize=None)
 def _selection(series: str) -> dict:
     try:
-        _, meta = registry.load_latest(series)
+        _, meta = load_registered(series)
         if "selection" in meta["metrics"]:
             return meta["metrics"]["selection"]
     except FileNotFoundError:

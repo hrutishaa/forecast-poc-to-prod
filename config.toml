@@ -26,3 +26,6 @@ n_origins = 12               # past cut-offs used to measure real forecast error
 # Used when [model] name = "auto": every candidate gets the same rolling backtest, lowest error ships.
 candidates = ["seasonal_naive", "gbm_lags", "ets_simple", "ets_holt", "ets_holt_damped", "ets_hw_add", "ets_hw_mul"]
 metric = "mape"              # "mape", "smape" or "rmse"
+
+[registry]
+backend = "file"             # "file" (default) or "mlflow"; FORECAST_REGISTRY overrides this
